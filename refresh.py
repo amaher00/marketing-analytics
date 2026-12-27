@@ -29,11 +29,21 @@ def feed(xml):
             terms[title]=int(float(m[1])*{'':1,'K':1000,'M':1000000}[m[2]])
     if len(terms)<3: raise ValueError('Incomplete feed')
     return sorted(terms.items(),key=lambda t:-t[1])[:10]
+def read_key(name):
+    value=(os.getenv(name) or '').strip().strip('"\x27').strip()
+    if not value:
+        print('::warning::Missing '+name)
+        return ''
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+',value):
+        print('::warning::Invalid formatting in '+name+'; save only the single key value')
+        return ''
+    return value
+
 def trends(d):
     d['trends']=feed(get('https://trends.google.com/trending/rss?geo=SA'))
     d['trendDate']=stamp
     d.pop('brief',None)
-    key=os.getenv('GEMINI_API_KEY')
+    key=read_key('GEMINI_API_KEY')
     if not key:
         print('Using dated campaign example')
         return
@@ -45,11 +55,14 @@ def trends(d):
         if all(isinstance(b[k],str) and 1<len(b[k])<=190 and not re.search('http|[<>@]',b[k]) for k in keys):
             d['brief']={k:b[k] for k in keys}
             d['brief']['credit']='Campaign idea · Gemini · '+stamp
-    except Exception as err: print('Using dated campaign example',type(err).__name__)
+            print('Generated fresh campaign example')
+        else: print('::warning::No suitable campaign response')
+    except Exception as err:
+        print('::warning::Using dated campaign example',type(err).__name__,getattr(err,'code',''))
 def yt(key,kind,**params):
     return json.loads(get('https://www.googleapis.com/youtube/v3/'+kind+'?'+urlencode(params),key))['items']
 def youtube(d):
-    key=os.getenv('YOUTUBE_API_KEY') or os.getenv('YouTube API')
+    key=read_key('YOUTUBE_API_KEY') or os.getenv('YouTube API')
     if not key: raise ValueError('No YouTube key')
     videos={x['id']:x for x in d['v']}
     ids=list(videos)
